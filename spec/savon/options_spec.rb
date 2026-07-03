@@ -863,6 +863,49 @@ RSpec.describe "Options" do
     end
   end
 
+  context ":wsse_created_at" do
+    let(:username) { "luke" }
+    let(:password) { "secret" }
+    let(:created_at) { Time.utc(2030, 1, 2, 3, 4, 5) }
+    let(:request) { response.http.body }
+
+    context "with digest auth" do
+      let(:client) do
+        new_client(endpoint: integration_server.url(:repeat),
+                   wsse_auth: [username, password, :digest], wsse_created_at: created_at)
+      end
+      let(:response) { client.call(:authenticate) }
+
+      it "uses the configured created_at for the UsernameToken wsu:Created" do
+        expect(request).to include("<wsu:Created>#{created_at.utc.xmlschema}</wsu:Created>")
+      end
+    end
+
+    context "with a timestamp" do
+      let(:client) do
+        new_client(endpoint: integration_server.url(:repeat),
+                   wsse_timestamp: true, wsse_created_at: created_at)
+      end
+      let(:response) { client.call(:authenticate) }
+
+      it "uses the configured created_at for the wsu:Timestamp Created and Expires" do
+        expect(request).to include("<wsu:Created>#{created_at.utc.xmlschema}</wsu:Created>")
+        expect(request).to include("<wsu:Expires>#{(created_at + 60).utc.xmlschema}</wsu:Expires>")
+      end
+    end
+
+    context "as a local override" do
+      let(:client) do
+        new_client(endpoint: integration_server.url(:repeat), wsse_auth: [username, password, :digest])
+      end
+      let(:response) { client.call(:authenticate) { |locals| locals.wsse_created_at(created_at) } }
+
+      it "applies created_at supplied through the local options" do
+        expect(request).to include("<wsu:Created>#{created_at.utc.xmlschema}</wsu:Created>")
+      end
+    end
+  end
+
   context "global :strip_namespaces" do
     it "can be changed to not strip any namespaces" do
       client = new_client(

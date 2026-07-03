@@ -69,6 +69,15 @@ module Savon
       @options[:wsse_timestamp] = timestamp
     end
 
+    # Set an explicit created_at time for the WSSE headers. Akami uses it for
+    # the UsernameToken's wsu:Created element and PasswordDigest (and for the
+    # wsu:Timestamp header when that is enabled), so callers can generate a
+    # token for a clock-skewed server's time rather than the local clock.
+    # Local overrides global, with the same semantics as wsse_timestamp.
+    def wsse_created_at(created_at)
+      @options[:wsse_created_at] = created_at
+    end
+
     def wsse_signature(signature)
       @options[:wsse_signature] = signature
     end
