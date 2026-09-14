@@ -20,9 +20,18 @@ module Savon
 
     attr_reader :http, :nori, :xml
 
+    # Never returns nil, and never raises. `.present?` accepts a body on the strength of
+    # the strings it contains, so a response can reach here and still hold no Fault node
+    # this parser can resolve: XML the parser rejects, a fault nested below an element
+    # other than Envelope/Body, or a non-SOAP envelope that merely mentions those tags.
+    # That case used to reach message_by_version(nil), where Nori#find_value calls `each`
+    # on it and raises NoMethodError from inside the error formatter, so the caller lost
+    # the server's own words and got a crash in their place. The raw body is carried
+    # instead, because the one thing a fault nobody could parse still has to do is say
+    # what arrived.
     def to_s
       fault = nori.find(to_hash, 'Fault') || nori.find(to_hash, 'ServiceFault')
-      message_by_version(fault)
+      message_by_version(fault) || unparsed_fault_message
     end
 
     def to_hash
@@ -32,7 +41,13 @@ module Savon
 
     private
 
+    def unparsed_fault_message
+      "(unparsed SOAP fault) #{(xml || http.body).to_s.strip}"
+    end
+
     def message_by_version(fault)
+      return nil if fault.nil?
+
       if nori.find(fault, 'faultcode')
         code = nori.find(fault, 'faultcode')
         text = nori.find(fault, 'faultstring')
