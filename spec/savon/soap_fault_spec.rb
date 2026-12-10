@@ -77,8 +77,8 @@ RSpec.describe Savon::SOAPFault do
         expect(soap_fault.send(method)).to eq("(soap:Server) Fault occurred while processing.")
       end
 
-      it "returns an empty fault message" do
-        expect(empty_soap_fault.send(method)).to be_nil
+      it "reports the response body when the fault message is empty" do
+        expect(empty_soap_fault.send(method)).to eq("(unparsed SOAP fault) #{Fixture.response(:empty_soap_fault).strip}")
       end
 
       it "returns a SOAP 1.2 fault message" do
